@@ -52,7 +52,12 @@ export function useSearchParam() {
 
     const navigate = options?.replace === false ? router.push : router.replace;
 
-    navigate(href, {
+    // Toggling the preview keeps the current editor session and its hash.
+    const target =
+      "viewer" in updates && !("id" in updates) && !("draft" in updates)
+        ? ((href + window.location.hash) as Route)
+        : href;
+    navigate(target, {
       scroll: options?.scroll ?? false,
     });
   }

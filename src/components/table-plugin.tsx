@@ -1,7 +1,7 @@
 import { INSERT_TABLE_COMMAND } from "@lexical/table";
 import type { LexicalEditor } from "lexical";
 import type { JSX } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,17 +16,15 @@ export function InsertTableDialog({
 }): JSX.Element {
   const [rows, setRows] = useState("5");
   const [columns, setColumns] = useState("5");
-  const [isDisabled, setIsDisabled] = useState(true);
-
-  useEffect(() => {
-    const row = Number(rows);
-    const column = Number(columns);
-    if (row && row > 0 && row <= 500 && column && column > 0 && column <= 50) {
-      setIsDisabled(false);
-    } else {
-      setIsDisabled(true);
-    }
-  }, [rows, columns]);
+  const row = Number(rows);
+  const column = Number(columns);
+  const isDisabled =
+    !Number.isInteger(row) ||
+    row < 1 ||
+    row > 500 ||
+    !Number.isInteger(column) ||
+    column < 1 ||
+    column > 50;
 
   const onClick = () => {
     activeEditor.dispatchCommand(INSERT_TABLE_COMMAND, {

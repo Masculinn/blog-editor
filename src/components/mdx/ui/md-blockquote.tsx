@@ -1,13 +1,6 @@
 ﻿import { cn } from "@/lib/utils";
 import { cva } from "class-variance-authority";
-import {
-  CheckCheck,
-  CircleAlert,
-  CircleX,
-  Info,
-  type LucideProps,
-} from "lucide-react";
-import type React from "react";
+import { CheckCheck, CircleAlert, CircleX, Info } from "lucide-react";
 import type { JSX } from "react";
 
 const ALERT_TYPES = ["info", "success", "warning", "error"] as const;
@@ -64,20 +57,12 @@ function isAlertType(v: unknown): v is AlertType {
   );
 }
 
-const getIcon = (id: AlertType): React.ComponentType<LucideProps> | null => {
-  switch (id) {
-    case "success":
-      return CheckCheck;
-    case "info":
-      return Info;
-    case "error":
-      return CircleX;
-    case "warning":
-      return CircleAlert;
-    default:
-      return null;
-  }
-};
+const icons = {
+  success: CheckCheck,
+  info: Info,
+  error: CircleX,
+  warning: CircleAlert,
+} as const;
 
 export const MdBlockquote = (props: BlockquoteProps) => {
   const { id: idProp, className, children, ...rest } = props;
@@ -92,14 +77,14 @@ export const MdBlockquote = (props: BlockquoteProps) => {
     );
   }
 
-  const Icon = getIcon(variant);
+  const Icon = icons[variant];
 
   return (
     <blockquote
       className={cn(blockquoteVariants({ variant }), className)}
       {...rest}
     >
-      {Icon && <Icon className={iconVariants({ variant })} />}
+      <Icon className={iconVariants({ variant })} />
       {children}
       <div className={cn(motionBlurVariants({ variant }))} />
     </blockquote>

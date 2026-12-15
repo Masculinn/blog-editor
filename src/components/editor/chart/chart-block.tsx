@@ -21,8 +21,7 @@ import {
 } from "lexical";
 import { PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import { EditChartDialog } from "./chart-dialog";
-import { ChartRenderer } from "./chart-renderer";
+import { EditChartDialog, ChartRenderer } from "./lazy-chart";
 import type { ChartPayload } from "./chart-types";
 
 interface ChartBlockProps {

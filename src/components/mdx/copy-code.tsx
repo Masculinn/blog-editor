@@ -3,7 +3,7 @@
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import type { VariantProps } from "class-variance-authority";
 import { Check, Copy } from "lucide-react";
-import { type FC, useEffect, useRef, useState } from "react";
+import type { FC } from "react";
 import { toast } from "sonner";
 import { Button, type buttonVariants } from "../ui/button";
 
@@ -20,37 +20,11 @@ export const CopyCode: FC<Props> = ({
   data,
   withToast,
 }) => {
-  const [, copyToClipboard] = useCopyToClipboard();
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
 
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function handleClick() {
-    if (copied) return;
-
-    copyToClipboard(data);
-    setCopied(true);
-
-    if (withToast) {
-      toast.success("Copied to clipboard.");
-    }
-
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-
-    timeoutRef.current = setTimeout(() => {
-      setCopied(false);
-    }, 1000);
+  async function handleClick() {
+    if ((await copy(data)) && withToast) toast.success("Copied to clipboard.");
   }
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
 
   const Icon = copied ? Check : Copy;
 

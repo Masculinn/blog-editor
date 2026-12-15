@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 type ModifierKey = "Alt" | "Control" | "Meta" | "Shift";
 
@@ -99,15 +99,13 @@ export function useKeyboardShortcut(
     allowInEditable = false,
   }: UseKeyboardShortcutOptions = {},
 ) {
-  const callbackRef = useRef(callback);
-
-  callbackRef.current = callback;
+  const onEvent = useEffectEvent(callback);
 
   useEffect(() => {
     if (!enabled) return;
 
     const normalizedShortcut = shortcut.map(normalizeKey);
-    const modifiers = shortcut.filter((key): key is ModifierKey =>
+    const modifiers = normalizedShortcut.filter((key): key is ModifierKey =>
       MODIFIER_KEYS.has(key as ModifierKey),
     );
 
@@ -154,7 +152,7 @@ export function useKeyboardShortcut(
         event.stopImmediatePropagation();
       }
 
-      callbackRef.current(event);
+      onEvent(event);
     };
 
     window.addEventListener("keydown", handleKeyDown, {

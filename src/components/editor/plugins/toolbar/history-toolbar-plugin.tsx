@@ -1,4 +1,4 @@
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 import { IS_APPLE, mergeRegister } from "@lexical/utils";
 import {
   CAN_REDO_COMMAND,
@@ -14,22 +14,13 @@ import { useToolbarContext } from "@/components/toolbar-context";
 import { Button } from "@/components/ui/button";
 
 export function HistoryToolbarPlugin() {
-  const [editor] = useLexicalComposerContext();
-  const { activeEditor, $updateToolbar } = useToolbarContext();
-  const [isEditable, setIsEditable] = useState(editor.isEditable());
+  const { activeEditor } = useToolbarContext();
+  const isEditable = useLexicalEditable();
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
   useEffect(() => {
     return mergeRegister(
-      editor.registerEditableListener((editable) => {
-        setIsEditable(editable);
-      }),
-      activeEditor.registerUpdateListener(({ editorState }) => {
-        editorState.read(() => {
-          $updateToolbar();
-        });
-      }),
       activeEditor.registerCommand<boolean>(
         CAN_UNDO_COMMAND,
         (payload) => {
@@ -47,7 +38,7 @@ export function HistoryToolbarPlugin() {
         COMMAND_PRIORITY_CRITICAL,
       ),
     );
-  }, [$updateToolbar, activeEditor, editor]);
+  }, [activeEditor]);
 
   return (
     <div className="flex items-center gap-0.5">

@@ -79,7 +79,7 @@ The app follows a modular architecture that separates editing, document previews
 - **Extensible editor:** `components/editor/` organizes Lexical nodes, plugins, extensions, toolbars, and Markdown transformers. Charts and Contents have dedicated modules for editing, rendering, and conversion.
 - **MDX rendering:** `components/mdx/` defines content components and processing plugins, while `lib/mdx/` handles serialization and related error handling.
 - **Server and DB layer:** `app/actions/` groups content operations, supported by the server database client in `lib/db/` and generated database types in `types/`.
-- **State and validation:** `store/document.store.ts` holds document state, `providers/tools-provider.tsx` supplies shared tool context, and `schema/` defines draft validation.
+- **State and validation:** `store/document.store.tsx` scopes snapshots and sync status to the selected document, `providers/tools-provider.tsx` supplies shared tool context, and `schema/` defines draft validation.
 - **Shared interface:** `components/ui/`, reusable modals, and `hooks/` provide consistent controls, dialogs, keyboard shortcuts, and URL parameter handling.
 
 The working tree is pretty straightforward and scalable with it's modular design:
@@ -101,7 +101,6 @@ src/
 ├── store/               # Document state
 ├── providers/           # Shared tool context
 ├── hooks/               # Reusable React hooks
-├── hoc/                 # Content and metadata wrappers
 ├── schema/              # Validation schemas
 ├── types/               # Application and database types
 ├── constants/           # Tool and editor configuration
@@ -253,26 +252,51 @@ useKeyboardShortcut(["Meta", "/"], () => {
 
 ---
 
+### Embed a Just Codebase demo
+
+Paste a URL into an empty paragraph in rich text mode. Links pasted into existing text stay inline. You can also type `/iframe` or choose **Iframe** from the **+** menu and enter just the path, such as `/demos/1`. The editor saves the full URL including query parameters and fragments.
+
+Drag the lower-right grip or focus it and use the arrow keys. The pencil opens the URL and size settings. Width is relative to the column and height is in pixels. Resizing in the editor updates the document. Resizing in the article viewer is temporary. If a site blocks framing, click its hostname to open it in a new tab.
+
+Give each illustration a short **Demo title** so readers can distinguish examples hosted on the same site. The editor uses it as the iframe's accessible name and displays it above the frame. Both the article preview and burakdev recognize the saved MDX component.
+
+```mdx
+<Iframe
+  src="https://YOUR_EMBEDDED_APP_URL"
+  width="100"
+  height="420"
+  title="Linear vs. ease-out"
+/>
+```
+
+Deploy each new route in `justcodesessions` with its `<DemoReady />` marker before publishing the post. Rebuild burakdev after publishing or editing the article. Its static pages reserve the chosen height and load each demo on first visibility. Other HTTP(S) sites can still be previewed via `/iframe` and appear as external links on the blog.
+
+The editor and blog default to `https://justcodebase.netlify.app`. To test unpublished demos, run `npm run dev` in all three projects with `NEXT_PUBLIC_DEMO_ORIGIN=http://localhost:44283` in the editor and blog environments. Restart both after changing the setting. Use the production URL when saving published content.
+
 ### Command Center & Shortcuts
 
 > Consider `Ctrl` as `Meta` please mac & linux users.
 
-Press `Ctrl + K` to toggle the Command Center, even while editing. Search for a tool, navigate with `↑` / `↓`, and press `Enter` to open its modal. Selecting a tool automatically closes the Command Center.
+Press `Ctrl + Shift + K` to toggle the Command Center, even while editing. Search for a tool, navigate with `↑` / `↓`, and press `Enter` to open its modal. Selecting a tool automatically closes the Command Center.
 
-| Shortcut   | Action                    |
-| ---------- | ------------------------- |
-| `Ctrl + K` | Toggle the Command Center |
-| `↑` / `↓`  | Navigate tools            |
-| `Enter`    | Open the selected tool    |
-| `Esc`      | Dismiss the active dialog |
+| Shortcut           | Action                    |
+| ------------------ | ------------------------- |
+| `Ctrl + Shift + K` | Toggle the Command Center |
+| `↑` / `↓`          | Navigate tools            |
+| `Enter`            | Open the selected tool    |
+| `Esc`              | Dismiss the active dialog |
 
 Available tools: **View Posts**, **View Drafts**, **Create Draft**, **Media Library**, **Manage Drafts**, and **Manage Posts**.
 
-| Shortcut   | Purpose                                                                                                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Ctrl + M` | Toggle between rich-text editing and Markdown mode. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/components/editor/plugins/actions/markdown-toggle-plugin.tsx)                      |
-| `Ctrl + /` | Show or hide the document viewer. Requires a selected post or draft. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/features/document-viewer/toggle-viewer.tsx)                       |
-| `Ctrl + S` | Save content changes to the selected draft or post while the document viewer is mounted. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/features/document-viewer/article-content.tsx) |
+In **Create Draft**, click **Tags** to browse the technologies supported by burakdev. Type to filter, then click a suggestion or use the arrow keys and Enter. You can also paste comma-separated tags or type your own. The same field is available when editing drafts and posts.
+
+After adding icons to `../burakdev/src/lib/getIcon.ts`, run `npm run sync:tags` here with the blog dependencies installed. Commit the updated `src/constants/tech-tags.json` with the editor. Normal editor builds work without the sibling checkout.
+
+| Shortcut           | Purpose                                                                                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Ctrl + Shift + M` | Toggle between rich-text editing and Markdown mode. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/components/editor/plugins/actions/markdown-toggle-plugin.tsx)              |
+| `Ctrl + Shift + L` | Show or hide the document viewer. Requires a selected post or draft. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/features/document-viewer/toggle-viewer.tsx)               |
+| `Ctrl + I`         | Save content changes to the selected draft or post while the document viewer is mounted. [Source](https://github.com/Masculinn/blog-editor/blob/main/src/components/blog/post-save-button.tsx) |
 
 ---
 
@@ -309,7 +333,7 @@ Contributions are welcome! Open an issue to report a bug, suggest a feature, or 
 2. Install dependencies with `npm install`.
 3. Start the development server with `npm run dev`.
 4. Make your changes, keeping them focused and consistent with the existing architecture.
-5. Run `npm run check` and `npm run build` before submitting.
+5. Run `npm test`, `npm run check`, and `npm run build` before submitting.
 6. Open a pull request describing the changes, any related issues, and how you tested
 7. them. Include screenshots for UI updates.
 

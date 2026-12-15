@@ -60,7 +60,7 @@ function $getSearchText(): string | null {
 
   const textSize = node.getTextContentSize();
 
-  if (anchor.offset > textSize || anchor.offset !== textSize) {
+  if (anchor.offset !== textSize) {
     return null;
   }
 
@@ -76,11 +76,10 @@ function getSuggestion(searchText: string): string | null {
     return null;
   }
 
-  const normalizedSearchText = searchText.toLocaleLowerCase();
-
-  const match = DICTIONARY.find((word) =>
-    word.toLocaleLowerCase().startsWith(normalizedSearchText),
-  );
+  const normalized = searchText.toLowerCase();
+  const match = byPrefix
+    .get(normalized.slice(0, MIN_SEARCH_LENGTH))
+    ?.find((word) => word.startsWith(normalized));
 
   if (!match || match.length <= searchText.length) {
     return null;
@@ -179,9 +178,10 @@ function getCaretPosition(editor: LexicalEditor): SuggestionPosition | null {
 export function AutoCompletePlugin(): JSX.Element | null {
   const [editor] = useLexicalComposerContext();
 
-  const [suggestion, setSuggestion] = useState<string | null>(null);
-
-  const [position, setPosition] = useState<SuggestionPosition | null>(null);
+  const [hint, setHint] = useState<{
+    suggestion: string;
+    position: SuggestionPosition;
+  } | null>(null);
 
   const searchTextRef = useRef<string | null>(null);
   const suggestionRef = useRef<string | null>(null);
@@ -189,11 +189,11 @@ export function AutoCompletePlugin(): JSX.Element | null {
   const animationFrameRef = useRef<number | null>(null);
 
   const clearSuggestion = useCallback(() => {
+    if (suggestionRef.current === null) return;
     searchTextRef.current = null;
     suggestionRef.current = null;
 
-    setSuggestion(null);
-    setPosition(null);
+    setHint(null);
 
     if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
@@ -209,12 +209,9 @@ export function AutoCompletePlugin(): JSX.Element | null {
     animationFrameRef.current = requestAnimationFrame(() => {
       animationFrameRef.current = null;
 
-      if (suggestionRef.current === null) {
-        setPosition(null);
-        return;
-      }
-
-      setPosition(getCaretPosition(editor));
+      const suggestion = suggestionRef.current;
+      const position = suggestion && getCaretPosition(editor);
+      setHint(suggestion && position ? { suggestion, position } : null);
     });
   }, [editor]);
 
@@ -244,8 +241,6 @@ export function AutoCompletePlugin(): JSX.Element | null {
 
       searchTextRef.current = searchText;
       suggestionRef.current = nextSuggestion;
-
-      setSuggestion(nextSuggestion);
 
       schedulePositionUpdate();
     },
@@ -282,8 +277,6 @@ export function AutoCompletePlugin(): JSX.Element | null {
   }, [clearSuggestion]);
 
   useEffect(() => {
-    updateSuggestion(editor.getEditorState());
-
     let removeSwipeListener: (() => void) | null = null;
 
     const removeRootListener = editor.registerRootListener((rootElement) => {
@@ -367,13 +360,8 @@ export function AutoCompletePlugin(): JSX.Element | null {
     };
   }, [schedulePositionUpdate]);
 
-  if (
-    suggestion === null ||
-    position === null ||
-    typeof document === "undefined"
-  ) {
-    return null;
-  }
+  if (!hint) return null;
+  const { suggestion, position } = hint;
 
   const style: CSSProperties = {
     position: "fixed",
@@ -2656,3 +2644,12 @@ const DICTIONARY = [
   "mediawiki",
   "configurations",
 ];
+
+// Preserve dictionary ranking while avoiding a full scan on each keystroke.
+const byPrefix = new Map<string, string[]>();
+for (const word of DICTIONARY) {
+  const prefix = word.slice(0, MIN_SEARCH_LENGTH);
+  const words = byPrefix.get(prefix);
+  if (words) words.push(word);
+  else byPrefix.set(prefix, [word]);
+}

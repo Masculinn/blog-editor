@@ -1,7 +1,7 @@
 import { CopyButton } from "@/components/code-button";
-import { useDebounce } from "@/hooks/use-debounce";
+import debounce from "lodash/debounce";
 import { $isCodeNode, CodeNode } from "@lexical/code";
-import { getCodeLanguageOptions } from "@lexical/code-shiki";
+import { getLanguageFriendlyName } from "@lexical/code-prism";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $getNearestNodeFromDOMNode, isHTMLElement } from "lexical";
 import { type JSX, useEffect, useRef, useState } from "react";
@@ -29,103 +29,79 @@ function CodeActionMenuContainer({
     right: "0",
     top: "0",
   });
-  const codeSetRef = useRef<Set<string>>(new Set());
+
   const codeDOMNodeRef = useRef<HTMLElement | null>(null);
 
   function getCodeDOMNode(): HTMLElement | null {
     return codeDOMNodeRef.current;
   }
 
-  const debouncedOnMouseMove = useDebounce(
-    (event: MouseEvent) => {
-      const { codeDOMNode, isOutside } = getMouseInfo(event);
-      if (isOutside) {
-        setShown(false);
-        return;
-      }
-
-      if (!codeDOMNode) {
-        return;
-      }
-
-      codeDOMNodeRef.current = codeDOMNode;
-
-      let codeNode: CodeNode | null = null;
-      let _lang = "";
-
-      editor.update(() => {
-        const maybeCodeNode = $getNearestNodeFromDOMNode(codeDOMNode);
-
-        if ($isCodeNode(maybeCodeNode)) {
-          codeNode = maybeCodeNode;
-          _lang = codeNode.getLanguage() || "";
-        }
-      });
-
-      if (codeNode) {
-        const { y: editorElemY, right: editorElemRight } =
-          anchorElem.getBoundingClientRect();
-        const { y, right } = codeDOMNode.getBoundingClientRect();
-        setLang(_lang);
-        setShown(true);
-        setPosition({
-          right: `${editorElemRight - right + CODE_PADDING}px`,
-          top: `${y - editorElemY}px`,
-        });
-      }
-    },
-    50,
-    1000,
-  );
-
   useEffect(() => {
-    if (!shouldListenMouseMove) {
-      return;
-    }
+    if (!shouldListenMouseMove) return;
+    const debouncedOnMouseMove = debounce(
+      (event: MouseEvent) => {
+        const { codeDOMNode, isOutside } = getMouseInfo(event);
+        if (isOutside) {
+          setShown(false);
+          return;
+        }
 
+        if (!codeDOMNode) {
+          return;
+        }
+
+        codeDOMNodeRef.current = codeDOMNode;
+
+        const language = editor.getEditorState().read(() => {
+          const node = $getNearestNodeFromDOMNode(codeDOMNode);
+          return $isCodeNode(node) ? (node.getLanguage() ?? "") : null;
+        });
+
+        if (language !== null) {
+          const { y: editorElemY, right: editorElemRight } =
+            anchorElem.getBoundingClientRect();
+          const { y, right } = codeDOMNode.getBoundingClientRect();
+          setLang(language);
+          setShown(true);
+          setPosition({
+            right: `${editorElemRight - right + CODE_PADDING}px`,
+            top: `${y - editorElemY}px`,
+          });
+        }
+      },
+      50,
+      { maxWait: 1000 },
+    );
     document.addEventListener("mousemove", debouncedOnMouseMove);
 
     return () => {
-      setShown(false);
       debouncedOnMouseMove.cancel();
       document.removeEventListener("mousemove", debouncedOnMouseMove);
     };
-  }, [shouldListenMouseMove, debouncedOnMouseMove]);
+  }, [shouldListenMouseMove, anchorElem, editor]);
 
   useEffect(() => {
+    const codeKeys = new Set<string>();
     return editor.registerMutationListener(
       CodeNode,
       (mutations) => {
-        editor.getEditorState().read(() => {
-          for (const [key, type] of mutations) {
-            switch (type) {
-              case "created":
-                codeSetRef.current.add(key);
-                break;
-
-              case "destroyed":
-                codeSetRef.current.delete(key);
-                break;
-
-              default:
-                break;
-            }
-          }
-        });
-        setShouldListenMouseMove(codeSetRef.current.size > 0);
+        for (const [key, type] of mutations) {
+          if (type === "created") codeKeys.add(key);
+          if (type === "destroyed") codeKeys.delete(key);
+        }
+        if (!codeKeys.size) setShown(false);
+        setShouldListenMouseMove(codeKeys.size > 0);
       },
       { skipInitialization: false },
     );
   }, [editor]);
 
-  const codeFriendlyName = getCodeLanguageOptions().find(
-    ([key]) => key === lang,
-  )?.[1];
+  const codeFriendlyName = getLanguageFriendlyName(lang);
 
   return (
     <>
       {isShown ? (
-        <div className="code-action-menu-container" style={{ ...position }}>
+        <div className="code-action-menu-container" style={position}>
           <div className="code-highlight-language">{codeFriendlyName}</div>
           <CopyButton editor={editor} getCodeDOMNode={getCodeDOMNode} />
         </div>

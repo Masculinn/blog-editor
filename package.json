@@ -10,6 +10,9 @@
     "format": "biome format --write",
     "knip": "knip",
     "lint:type": "tsc --noEmit",
+    "test": "node --test scripts/editor.test.mjs scripts/iframe.test.mjs",
+    "test:iframe": "node --test scripts/iframe.test.mjs",
+    "sync:tags": "node scripts/sync-tags.mjs",
     "check": "npm run lint:type && npm run lint && npm run knip",
     "db:types": "supabase gen types typescript --linked --schema public > src/types/database.types.ts"
   },
@@ -18,7 +21,6 @@
     "@hookform/resolvers": "^5.9.1",
     "@lexical/code": "^0.49.0",
     "@lexical/code-prism": "^0.49.0",
-    "@lexical/code-shiki": "^0.49.0",
     "@lexical/extension": "^0.49.0",
     "@lexical/file": "^0.49.0",
     "@lexical/history": "^0.49.0",
@@ -57,6 +59,7 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.6.0",
     "tw-animate-css": "^1.4.0",
+    "unist-util-visit": "^5.2.0",
     "zod": "^4.5.4",
     "zustand": "^5.0.15"
   },
@@ -64,6 +67,7 @@
     "@biomejs/biome": "2.4.2",
     "@tailwindcss/postcss": "^4",
     "@types/lodash": "^4.17.25",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

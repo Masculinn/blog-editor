@@ -1,6 +1,6 @@
 ﻿import type { MultilineElementTransformer } from "@lexical/markdown";
 import { $createChartNode, $isChartNode, ChartNode } from "./chart-node";
-import { isChartPayloadValid, type ChartPayload } from "./chart-types";
+import { parseChart } from "./chart-types";
 
 export const CHART_TRANSFORMER: MultilineElementTransformer = {
   type: "multiline-element",
@@ -21,18 +21,9 @@ export const CHART_TRANSFORMER: MultilineElementTransformer = {
       return false;
     }
 
-    try {
-      const parsed = JSON.parse(linesInBetween.join("\n")) as ChartPayload;
-
-      if (!isChartPayloadValid(parsed)) {
-        return false;
-      }
-
-      rootNode.append($createChartNode(parsed));
-
-      return true;
-    } catch {
-      return false;
-    }
+    const chart = parseChart(linesInBetween.join("\n"));
+    if (!chart) return false;
+    rootNode.append($createChartNode(chart));
+    return true;
   },
 };

@@ -2,15 +2,12 @@
 
 import { Badge, type badgeVariants } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
-import { useDebounce } from "@/hooks/use-debounce";
+import { $getMarkdownSource } from "@/components/editor/markdown-mode";
+import debounce from "lodash/debounce";
 import { docFromHash, docToHash } from "@/lib/serialization";
-import { publishDocumentSnapshot } from "@/store/document.store";
-import { useSyncStore, type SyncStatus } from "@/store/sync.store";
-import {
-  editorStateFromSerializedDocument,
-  serializedDocumentFromEditorState,
-  type SerializedDocument,
-} from "@lexical/file";
+import type { SyncStatus } from "@/store/document";
+import { useDocumentStore } from "@/store/document.store";
+import { serializedDocumentFromEditorState } from "@lexical/file";
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
@@ -25,13 +22,7 @@ import {
   type EditorState,
 } from "lexical";
 import { CheckCheckIcon, ShieldAlertIcon } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, type ReactNode, type RefObject } from "react";
 
 type UrlClientDocumentSyncPluginProps = {
   initialMarkdown?: string | null;
@@ -83,7 +74,7 @@ const CODE_LANGUAGE_ALIASES: Record<string, string> = {
 };
 
 function DocumentSyncBadge() {
-  const syncStatus = useSyncStore((state) => state.syncStatus);
+  const syncStatus = useDocumentStore((state) => state.status);
   const { Component, variant } = STATUS_CONFIG[syncStatus];
 
   return (
@@ -150,12 +141,14 @@ function editorStateToMarkdown(
   transformers: Transformer[],
   shouldPreserveNewLinesInMarkdown: boolean,
 ): string {
-  return editorState.read(() =>
-    $convertToMarkdownString(
-      transformers,
-      undefined,
-      shouldPreserveNewLinesInMarkdown,
-    ),
+  return editorState.read(
+    () =>
+      $getMarkdownSource() ??
+      $convertToMarkdownString(
+        transformers,
+        undefined,
+        shouldPreserveNewLinesInMarkdown,
+      ),
   );
 }
 
@@ -189,109 +182,63 @@ export function UrlClientDocumentSyncPlugin({
   debounceMs = DEFAULT_DEBOUNCE_MS,
   scrollContainerRef,
 }: UrlClientDocumentSyncPluginProps) {
-  const setSyncStatus = useSyncStore((state) => state.setSyncStatus);
-
-  const initializedRef = useRef(false);
-  const hashBootstrappedRef = useRef(false);
-  const hydrationIdRef = useRef(0);
-  const writeIdRef = useRef(0);
-
-  const scrollFrameRef = useRef<number | null>(null);
-
+  const setStatus = useDocumentStore((state) => state.setStatus);
+  const publish = useDocumentStore((state) => state.publish);
   const [editor] = useLexicalComposerContext();
-
-  // checkout scrolltop
-  const resetScrollToTop = useCallback(() => {
-    if (scrollFrameRef.current !== null) {
-      cancelAnimationFrame(scrollFrameRef.current);
-    }
-
-    scrollFrameRef.current = requestAnimationFrame(() => {
-      scrollFrameRef.current = null;
-
-      scrollContainerRef?.current?.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: "auto",
-      });
-    });
-  }, [scrollContainerRef]);
-
-  const commitEditorState = useCallback(
-    async (editorState: EditorState) => {
-      if (!initializedRef.current) return;
-
-      const writeId = ++writeIdRef.current;
-
-      try {
-        const snapshot = await createDocumentSnapshot(
-          editorState,
-          transformers,
-          shouldPreserveNewLinesInMarkdown,
-        );
-
-        if (!initializedRef.current || writeId !== writeIdRef.current) return;
-
-        const url =
-          window.location.pathname + window.location.search + snapshot.hash;
-
-        window.history.replaceState(window.history.state, "", url);
-
-        publishDocumentSnapshot(snapshot);
-
-        setSyncStatus("synced");
-      } catch {
-        if (!initializedRef.current || writeId !== writeIdRef.current) return;
-        setSyncStatus("error");
-      }
-    },
-    [transformers, shouldPreserveNewLinesInMarkdown, setSyncStatus],
-  );
-
-  const writeSnapshot = useDebounce((editorState: EditorState) => {
-    void commitEditorState(editorState);
-  }, debounceMs);
 
   useEffect(() => {
     let disposed = false;
+    let revision = 0;
+    let initialized = false;
+    let scrollFrame = 0;
 
-    const hydrationId = ++hydrationIdRef.current;
-
-    initializedRef.current = false;
-    setSyncStatus("loading");
-
-    writeSnapshot.cancel();
-    ++writeIdRef.current;
-
-    if (scrollFrameRef.current !== null) {
-      cancelAnimationFrame(scrollFrameRef.current);
-      scrollFrameRef.current = null;
+    function resetScroll() {
+      scrollFrame = requestAnimationFrame(() => {
+        scrollContainerRef?.current?.scrollTo({ top: 0, left: 0 });
+      });
     }
 
+    async function commit(state: EditorState) {
+      const current = revision;
+      try {
+        const snapshot = await createDocumentSnapshot(
+          state,
+          transformers,
+          shouldPreserveNewLinesInMarkdown,
+        );
+        if (disposed || current !== revision) return;
+        const { pathname, search } = window.location;
+        window.history.replaceState(
+          window.history.state,
+          "",
+          pathname + search + snapshot.hash,
+        );
+        publish(snapshot);
+      } catch {
+        if (!disposed && current === revision) setStatus("error");
+      }
+    }
+
+    const schedule = debounce(commit, debounceMs, { maxWait: debounceMs });
     const unregister = editor.registerUpdateListener(
       ({ editorState, dirtyElements, dirtyLeaves, tags }) => {
-        if (!initializedRef.current) return;
-
-        if (tags.has(URL_DOCUMENT_SYNC_TAG)) return;
-
-        if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
-
-        ++writeIdRef.current;
-
-        setSyncStatus("syncing");
-        writeSnapshot(editorState);
+        if (!initialized || tags.has(URL_DOCUMENT_SYNC_TAG)) return;
+        if (!dirtyElements.size && !dirtyLeaves.size) return;
+        revision++;
+        setStatus("syncing");
+        schedule(editorState);
       },
     );
 
-    async function initializeDocument() {
+    async function initialize() {
+      setStatus("loading");
       try {
         if (typeof initialMarkdown === "string") {
-          const normalizedMarkdown = normalizeExternalMarkdown(initialMarkdown);
-
+          const markdown = normalizeExternalMarkdown(initialMarkdown);
           editor.update(
             () => {
               $convertFromMarkdownString(
-                normalizedMarkdown,
+                markdown,
                 transformers,
                 undefined,
                 shouldPreserveNewLinesInMarkdown,
@@ -304,118 +251,60 @@ export function UrlClientDocumentSyncPlugin({
                 SKIP_SELECTION_FOCUS_TAG,
               ],
               discrete: true,
-
-              onUpdate: () => {
-                if (disposed || hydrationId !== hydrationIdRef.current) {
-                  return;
-                }
-
-                editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
-
-                initializedRef.current = true;
-
-                resetScrollToTop();
-
-                setSyncStatus("syncing");
-
-                void commitEditorState(editor.getEditorState());
-              },
             },
           );
-
+          editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+          initialized = true;
+          resetScroll();
+          setStatus("syncing");
+          await commit(editor.getEditorState());
           return;
         }
 
-        if (!hashBootstrappedRef.current) {
-          const hash = window.location.hash;
-
-          if (hash.startsWith("#doc=")) {
-            const document = await docFromHash(hash);
-
-            if (disposed || hydrationId !== hydrationIdRef.current) {
-              return;
-            }
-
-            if (document?.source === "editor") {
-              const nextEditorState = editorStateFromSerializedDocument(
-                editor,
-                document as SerializedDocument,
-              );
-
-              editor.setEditorState(nextEditorState, {
-                tag: SKIP_SCROLL_INTO_VIEW_TAG,
-              });
-
-              editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
-
-              resetScrollToTop();
-
-              const source = editorStateToMarkdown(
-                nextEditorState,
+        const hash = window.location.hash;
+        if (hash.startsWith("#doc=")) {
+          const document = await docFromHash(hash);
+          if (disposed) return;
+          if (document?.source === "editor") {
+            const state = editor.parseEditorState(document.editorState);
+            editor.setEditorState(state, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+            editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
+            publish({
+              hash,
+              source: editorStateToMarkdown(
+                state,
                 transformers,
                 shouldPreserveNewLinesInMarkdown,
-              );
-
-              publishDocumentSnapshot({
-                hash,
-                source,
-              });
-
-              hashBootstrappedRef.current = true;
-              initializedRef.current = true;
-
-              setSyncStatus("synced");
-
-              return;
-            }
+              ),
+            });
           }
-
-          hashBootstrappedRef.current = true;
         }
-
-        initializedRef.current = true;
-
-        resetScrollToTop();
-
-        setSyncStatus("synced");
+        initialized = true;
+        resetScroll();
+        setStatus("synced");
       } catch {
-        if (disposed || hydrationId !== hydrationIdRef.current) {
-          return;
-        }
-
-        initializedRef.current = true;
-
-        setSyncStatus("error");
+        if (disposed) return;
+        initialized = true;
+        setStatus("error");
       }
     }
 
-    void initializeDocument();
-
+    void initialize();
     return () => {
       disposed = true;
-      initializedRef.current = false;
-
       unregister();
-
-      writeSnapshot.cancel();
-      ++writeIdRef.current;
-
-      setSyncStatus("loading");
-
-      if (scrollFrameRef.current !== null) {
-        cancelAnimationFrame(scrollFrameRef.current);
-        scrollFrameRef.current = null;
-      }
+      schedule.cancel();
+      cancelAnimationFrame(scrollFrame);
     };
   }, [
     editor,
     initialMarkdown,
     transformers,
     shouldPreserveNewLinesInMarkdown,
-    writeSnapshot,
-    commitEditorState,
-    resetScrollToTop,
-    setSyncStatus,
+    debounceMs,
+    scrollContainerRef,
+    setStatus,
+    publish,
   ]);
 
   return <DocumentSyncBadge />;

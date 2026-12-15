@@ -36,6 +36,7 @@ import {
 
 import { CHART_TRANSFORMER } from "../chart/chart-markdown-transformer";
 import { CONTENTS_TRANSFORMER } from "../contents/contents-markdown-transformer";
+import { IFRAME_TRANSFORMER } from "../iframe/iframe-markdown-transformer";
 import { EMOJI } from "./markdown-emoji-transformer";
 import { HR } from "./markdown-hr-transformer";
 import { IMAGE } from "./markdown-image-transformer";
@@ -178,6 +179,7 @@ const DETAILS: MultilineElementTransformer = {
 };
 
 export const MARKDOWN_TRANSFORMERS: Transformer[] = [
+  IFRAME_TRANSFORMER,
   CONTENTS_TRANSFORMER,
   CHART_TRANSFORMER,
   DETAILS,

@@ -12,6 +12,7 @@ import {
   $isRangeSelection,
   COPY_COMMAND,
   CUT_COMMAND,
+  type LexicalEditor,
   type LexicalNode,
   PASTE_COMMAND,
 } from "lexical";
@@ -25,6 +26,39 @@ import {
 } from "lucide-react";
 import type { JSX } from "react";
 import { useMemo } from "react";
+import { toast } from "sonner";
+
+async function paste(editor: LexicalEditor, plainText: boolean) {
+  const root = editor.getRootElement();
+  if (!root) return;
+  const data = new DataTransfer();
+  try {
+    if (plainText || !navigator.clipboard?.read) {
+      data.setData("text/plain", await navigator.clipboard.readText());
+    } else {
+      const [item] = await navigator.clipboard.read();
+      if (!item) return;
+      for (const type of item.types) {
+        const blob = await item.getType(type);
+        if (type.startsWith("image/")) {
+          data.items.add(new File([blob], "clipboard", { type }));
+        } else {
+          data.setData(type, await blob.text());
+        }
+      }
+    }
+  } catch {
+    toast.error("Clipboard unavailable. Try the paste keyboard shortcut.");
+    return;
+  }
+
+  if (root === editor.getRootElement() && editor.isEditable()) {
+    editor.dispatchCommand(
+      PASTE_COMMAND,
+      new ClipboardEvent("paste", { clipboardData: data }),
+    );
+  }
+}
 
 export function ContextMenuPlugin(): JSX.Element {
   const [editor] = useLexicalComposerContext();
@@ -57,60 +91,12 @@ export function ContextMenuPlugin(): JSX.Element {
         icon: <Copy className="size-4" />,
       }),
       new NodeContextMenuOption(`Paste`, {
-        $onSelect: () => {
-          navigator.clipboard.read().then(async (..._args) => {
-            const data = new DataTransfer();
-
-            const readClipboardItems = await navigator.clipboard.read();
-            const item = readClipboardItems[0];
-
-            const permission = await navigator.permissions.query({
-              // @ts-expect-error These types are incorrect.
-              name: "clipboard-read",
-            });
-            if (permission.state === "denied") {
-              alert("Not allowed to paste from clipboard.");
-              return;
-            }
-
-            for (const type of item.types) {
-              const dataString = await (await item.getType(type)).text();
-              data.setData(type, dataString);
-            }
-
-            const event = new ClipboardEvent("paste", {
-              clipboardData: data,
-            });
-
-            editor.dispatchCommand(PASTE_COMMAND, event);
-          });
-        },
+        $onSelect: () => void paste(editor, false),
         disabled: false,
         icon: <Clipboard className="size-4" />,
       }),
       new NodeContextMenuOption(`Paste as Plain Text`, {
-        $onSelect: () => {
-          navigator.clipboard.read().then(async (..._args) => {
-            const permission = await navigator.permissions.query({
-              // @ts-expect-error These types are incorrect.
-              name: "clipboard-read",
-            });
-
-            if (permission.state === "denied") {
-              alert("Not allowed to paste from clipboard.");
-              return;
-            }
-
-            const data = new DataTransfer();
-            const clipboardText = await navigator.clipboard.readText();
-            data.setData("text/plain", clipboardText);
-
-            const event = new ClipboardEvent("paste", {
-              clipboardData: data,
-            });
-            editor.dispatchCommand(PASTE_COMMAND, event);
-          });
-        },
+        $onSelect: () => void paste(editor, true),
         disabled: false,
         icon: <ClipboardType className="size-4" />,
       }),

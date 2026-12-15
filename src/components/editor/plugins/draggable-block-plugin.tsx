@@ -87,7 +87,7 @@ export function DraggableBlockPlugin({
   const [pickerState, setPickerState] = useState<PickerState | null>(null);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [queryString, setQueryString] = useState("");
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [requestedIndex, setHighlightedIndex] = useState(0);
 
   const [pickerPosition, setPickerPosition] = useState<{
     left: number;
@@ -160,15 +160,10 @@ export function DraggableBlockPlugin({
     ];
   }, [baseOptions, dynamicOptionsFn, queryString]);
 
-  useEffect(() => {
-    if (!isPickerOpen) {
-      return;
-    }
-
-    setHighlightedIndex((current) =>
-      Math.min(current, Math.max(options.length - 1, 0)),
-    );
-  }, [isPickerOpen, options.length]);
+  const highlightedIndex = Math.min(
+    requestedIndex,
+    Math.max(options.length - 1, 0),
+  );
 
   useEffect(() => {
     if (!isPickerOpen) {
@@ -373,7 +368,10 @@ export function DraggableBlockPlugin({
                 <CommandInput
                   placeholder="Filter blocks..."
                   value={queryString}
-                  onValueChange={setQueryString}
+                  onValueChange={(value) => {
+                    setQueryString(value);
+                    setHighlightedIndex(0);
+                  }}
                 />
 
                 <CommandList>

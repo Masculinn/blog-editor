@@ -1,36 +1,47 @@
-﻿"use client";
+"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-function oldSchoolCopy(text: string) {
-  const tempTextArea = document.createElement("textarea");
-
-  tempTextArea.value = text;
-  document.body.appendChild(tempTextArea);
-  tempTextArea.select();
-
-  document.execCommand("copy");
-  document.body.removeChild(tempTextArea);
+function fallbackCopy(text: string) {
+  const input = document.createElement("textarea");
+  const active = document.activeElement;
+  input.value = text;
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.appendChild(input);
+  try {
+    input.select();
+    return document.execCommand("copy");
+  } finally {
+    input.remove();
+    if (active instanceof HTMLElement) active.focus({ preventScroll: true });
+  }
 }
 
-export function useCopyToClipboard(): [string | null, (value: string) => void] {
-  const [state, setState] = useState<string | null>(null);
+export function useCopyToClipboard() {
+  const [copied, setCopied] = useState(false);
 
-  function copyToClipboard(value: string): void {
-    void (async () => {
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function copy(text: string) {
+    if (copied) return false;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
       try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(value);
-          setState(value);
-        } else {
-          throw new Error("writeText not supported");
-        }
+        if (!fallbackCopy(text)) throw new Error("Copy failed");
       } catch {
-        oldSchoolCopy(value);
-        setState(value);
+        toast.error("Could not copy to clipboard.");
+        return false;
       }
-    })();
+    }
+    setCopied(true);
+    return true;
   }
-
-  return [state, copyToClipboard] as const;
+  return { copied, copy };
 }

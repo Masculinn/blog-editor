@@ -1,13 +1,7 @@
-import { useDebounce } from "@/hooks/use-debounce";
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { $isCodeNode } from "@lexical/code";
-import {
-  $getNearestNodeFromDOMNode,
-  $getSelection,
-  $setSelection,
-  type LexicalEditor,
-} from "lexical";
+import { $getNearestNodeFromDOMNode, type LexicalEditor } from "lexical";
 import { CircleCheckIcon, CopyIcon } from "lucide-react";
-import { useState } from "react";
 
 interface Props {
   editor: LexicalEditor;
@@ -15,11 +9,7 @@ interface Props {
 }
 
 export function CopyButton({ editor, getCodeDOMNode }: Props) {
-  const [isCopyCompleted, setCopyCompleted] = useState<boolean>(false);
-
-  const removeSuccessIcon = useDebounce(() => {
-    setCopyCompleted(false);
-  }, 1000);
+  const { copied, copy } = useCopyToClipboard();
 
   async function handleClick(): Promise<void> {
     const codeDOMNode = getCodeDOMNode();
@@ -28,35 +18,23 @@ export function CopyButton({ editor, getCodeDOMNode }: Props) {
       return;
     }
 
-    let content = "";
-
-    editor.update(() => {
-      const codeNode = $getNearestNodeFromDOMNode(codeDOMNode);
-
-      if ($isCodeNode(codeNode)) {
-        content = codeNode.getTextContent();
-      }
-
-      const selection = $getSelection();
-      $setSelection(selection);
+    const content = editor.getEditorState().read(() => {
+      const node = $getNearestNodeFromDOMNode(codeDOMNode);
+      return $isCodeNode(node) ? node.getTextContent() : null;
     });
+    if (content === null) return;
 
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopyCompleted(true);
-      removeSuccessIcon();
-    } catch (err) {
-      console.error("Failed to copy: ", err);
-    }
+    await copy(content);
   }
 
   return (
     <button
       type="button"
+      aria-label={copied ? "Copied" : "Copy code"}
       className="text-foreground/50 flex shrink-0 cursor-pointer items-center rounded border border-transparent bg-none p-1 uppercase"
       onClick={handleClick}
     >
-      {isCopyCompleted ? (
+      {copied ? (
         <CircleCheckIcon className="size-4" />
       ) : (
         <CopyIcon className="size-4" />

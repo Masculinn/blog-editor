@@ -1,13 +1,17 @@
 "use client";
 
-import { $createCodeNode, $isCodeNode } from "@lexical/code";
+import {
+  $getMarkdownSource,
+  markdownMode,
+} from "@/components/editor/markdown-mode";
+import { $createCodeNode } from "@lexical/code";
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
   type Transformer,
 } from "@lexical/markdown";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $createTextNode, $getRoot, $setSelection } from "lexical";
+import { $createTextNode, $getRoot, $setSelection, $setState } from "lexical";
 import { useEffect, useState } from "react";
 
 import { Label } from "@/components/ui/label";
@@ -33,10 +37,8 @@ type MarkdownTogglePluginProps = {
 const shortcut = settings.shortcuts
   .toggleMarkdown as unknown as KeyboardShortcut;
 
-function $isMarkdownMode(): boolean {
-  const firstChild = $getRoot().getFirstChild();
-
-  return $isCodeNode(firstChild) && firstChild.getLanguage() === "markdown";
+function $isMarkdownMode() {
+  return $getMarkdownSource() !== null;
 }
 
 export function MarkdownTogglePlugin({
@@ -51,18 +53,15 @@ export function MarkdownTogglePlugin({
     editor.getEditorState().read(() => $isMarkdownMode()),
   );
 
-  useKeyboardShortcut(
-    shortcut,
-    () => handleMarkdownModeChange(!isMarkdownMode),
-    {
-      allowInEditable: true,
-      preventDefault: true,
-      stopPropagation: true,
-      stopImmediatePropagation: true,
-    },
-  );
+  useKeyboardShortcut(shortcut, () => handleMarkdownModeChange(), {
+    allowInEditable: true,
+    preventDefault: true,
+    stopPropagation: true,
+    stopImmediatePropagation: true,
+  });
 
   useEffect(() => {
+    if (!withUI) return;
     return editor.registerUpdateListener(({ editorState }) => {
       const nextIsMarkdownMode = editorState.read(() => $isMarkdownMode());
 
@@ -72,16 +71,15 @@ export function MarkdownTogglePlugin({
           : nextIsMarkdownMode,
       );
     });
-  }, [editor]);
+  }, [editor, withUI]);
 
-  function handleMarkdownModeChange(checked: boolean): void {
+  function handleMarkdownModeChange(checked?: boolean): void {
     editor.update(() => {
       const root = $getRoot();
-      const firstChild = root.getFirstChild();
+      const source = $getMarkdownSource();
 
-      if (checked) {
-        if ($isCodeNode(firstChild) && firstChild.getLanguage() === "markdown")
-          return;
+      if (checked ?? source === null) {
+        if (source !== null) return;
 
         const markdown = $convertToMarkdownString(
           transformers,
@@ -91,7 +89,11 @@ export function MarkdownTogglePlugin({
 
         $setSelection(null);
 
-        const codeNode = $createCodeNode("markdown");
+        const codeNode = $setState(
+          $createCodeNode("markdown"),
+          markdownMode,
+          true,
+        );
 
         codeNode.append($createTextNode(markdown));
 
@@ -102,10 +104,8 @@ export function MarkdownTogglePlugin({
 
         return;
       }
-      if (!$isCodeNode(firstChild) || firstChild.getLanguage() !== "markdown")
-        return;
-
-      const markdown = firstChild.getTextContent();
+      if (source === null) return;
+      const markdown = source;
 
       $setSelection(null);
 

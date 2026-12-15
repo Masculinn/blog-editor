@@ -29,7 +29,6 @@ import {
   type KeyboardEvent,
   type PropsWithChildren,
   type SetStateAction,
-  useEffect,
   useRef,
   useState,
   useTransition,
@@ -97,35 +96,32 @@ export function ManageMedia({ render, title }: ToolComponentProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadingRef = useRef(false);
 
-    (async () => {
-      setIsLoading(true);
-
+  async function loadMedia() {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setIsLoading(true);
+    try {
       const result = await getMediaAction();
-
-      if (cancelled) return;
-
       if (!result.success) {
         toast.error(result.error);
-        setIsLoading(false);
         return;
       }
-
-      startTransition(() => {
-        setMedia(result.data);
-      });
-
+      setMedia(result.data);
+    } catch {
+      toast.error("Failed to fetch media.");
+    } finally {
+      loadingRef.current = false;
       setIsLoading(false);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    }
+  }
 
   async function uploadFiles(files: File[]) {
+    if (loadingRef.current) {
+      toast.info("Wait for the media library to load.");
+      return;
+    }
     const acceptedFiles: File[] = [];
 
     for (const file of files) {
@@ -254,41 +250,28 @@ export function ManageMedia({ render, title }: ToolComponentProps) {
       return next;
     });
 
-    const result = await deleteMediaAction(item.path);
-
-    if (!result.success) {
-      toast.error(result.error);
-
+    try {
+      const result = await deleteMediaAction(item.path);
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      setMedia((current) =>
+        current.filter((entry) => entry.path !== item.path),
+      );
+      setPreviewItem((current) =>
+        current?.path === item.path ? null : current,
+      );
+      toast.success("Image deleted.");
+    } catch {
+      toast.error("Failed to delete image.");
+    } finally {
       setDeleting((current) => {
         const next = new Set(current);
-
         next.delete(item.path);
-
         return next;
       });
-
-      return;
     }
-
-    startTransition(() => {
-      setMedia((current) =>
-        current.filter((mediaItem) => mediaItem.path !== item.path),
-      );
-    });
-
-    setDeleting((current) => {
-      const next = new Set(current);
-
-      next.delete(item.path);
-
-      return next;
-    });
-
-    if (previewItem?.path === item.path) {
-      setPreviewItem(null);
-    }
-
-    toast.success("Image deleted.");
   }
 
   return (
@@ -298,6 +281,9 @@ export function ManageMedia({ render, title }: ToolComponentProps) {
       finalFocus={false}
       className="m-8"
       wrapper={Wrapper}
+      onOpenChange={(open) => {
+        if (open && !uploadingCount && !deleting.size) void loadMedia();
+      }}
     >
       {({ close: _ }) => (
         <>
@@ -306,7 +292,7 @@ export function ManageMedia({ render, title }: ToolComponentProps) {
               ref={inputRef}
               type="file"
               className="hidden"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={Array.from(ACCEPTED_TYPES).join(",")}
               multiple
               onChange={handleInputChange}
             />

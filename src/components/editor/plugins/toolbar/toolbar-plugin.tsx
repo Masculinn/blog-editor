@@ -1,5 +1,4 @@
 import { ToolbarContext } from "@/components/toolbar-context";
-import { useEditorModal } from "@/components/use-modal";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { COMMAND_PRIORITY_CRITICAL, SELECTION_CHANGE_COMMAND } from "lexical";
 import { useEffect, useState } from "react";
@@ -14,12 +13,8 @@ export function ToolbarPlugin({
   const [activeEditor, setActiveEditor] = useState(editor);
   const [blockType, setBlockType] = useState<string>("paragraph");
 
-  const [modal, showModal] = useEditorModal();
-
-  const $updateToolbar = () => {};
-
   useEffect(() => {
-    return activeEditor.registerCommand(
+    return editor.registerCommand(
       SELECTION_CHANGE_COMMAND,
       (_payload, newEditor) => {
         setActiveEditor(newEditor);
@@ -27,18 +22,10 @@ export function ToolbarPlugin({
       },
       COMMAND_PRIORITY_CRITICAL,
     );
-  }, [activeEditor]);
+  }, [editor]);
 
   return (
-    <ToolbarContext
-      activeEditor={activeEditor}
-      $updateToolbar={$updateToolbar}
-      blockType={blockType}
-      setBlockType={setBlockType}
-      showModal={showModal}
-    >
-      {modal}
-
+    <ToolbarContext value={{ activeEditor, blockType, setBlockType }}>
       {children({ blockType })}
     </ToolbarContext>
   );

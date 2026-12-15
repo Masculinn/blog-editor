@@ -1,6 +1,6 @@
 ﻿import { ComponentPickerOption } from "@/components/component-picker-option";
 import { ChartBarIcon } from "lucide-react";
-import { InsertChartDialog } from "../../chart/chart-dialog";
+import { InsertChartDialog } from "../../chart/lazy-chart";
 
 export function ChartPickerPlugin() {
   return new ComponentPickerOption("Chart", {

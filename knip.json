@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "ignoreIssues": {
+    "src/types/database.types.ts": ["exports", "types"]
+  }
+}

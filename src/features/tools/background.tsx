@@ -254,14 +254,15 @@ function preloadImage(url: string): Promise<void> {
 }
 
 export function EditorBackground() {
-  const [ready, setReady] = useState<Background>(NONE);
   const [shown, setShown] = useState<Background>(NONE);
-  const [incoming, setIncoming] = useState<Background | null>(null);
+  const [prepared, setIncoming] = useState<Background | null>(null);
   const [visible, setVisible] = useState(false);
 
   const {
     selected: { id, name, image, url },
   } = useBackgrounds();
+  const incoming =
+    prepared?.id === id && prepared.image === image ? prepared : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -271,7 +272,8 @@ export function EditorBackground() {
         if (url) await preloadImage(url);
 
         if (!cancelled) {
-          setReady({ id, name, image, url });
+          setVisible(false);
+          setIncoming({ id, name, image, url });
         }
       } catch {
         if (!cancelled) {
@@ -282,19 +284,12 @@ export function EditorBackground() {
       }
     }
 
-    void prepare();
+    if (shown.id !== id || shown.image !== image) void prepare();
 
     return () => {
       cancelled = true;
     };
-  }, [id, name, image, url]);
-
-  useEffect(() => {
-    if (incoming || (ready.id === shown.id && ready.image === shown.image))
-      return;
-
-    setIncoming(ready);
-  }, [incoming, ready, shown]);
+  }, [id, name, image, url, shown]);
 
   useEffect(() => {
     if (!incoming) return;

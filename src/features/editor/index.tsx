@@ -22,7 +22,7 @@ import {
   type EditorState,
   type SerializedEditorState,
 } from "lexical";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { ContentEditable } from "@/components/content-editable";
 
@@ -107,6 +107,10 @@ import { ToggleViewer } from "../document-viewer/toggle-viewer";
 import { ContentsDialogPlugin } from "@/components/editor/contents/contents-dialog-plugin";
 import { ContentsExtension } from "@/components/editor/contents/contents-extension";
 import { ContentsPickerPlugin } from "@/components/editor/contents/contents-picker-plugin";
+import {
+  IframeExtension,
+  IframePickerPlugin,
+} from "@/components/editor/iframe/iframe-extension";
 
 const PLACEHOLDER = "Press / to open up the commands";
 
@@ -123,6 +127,31 @@ const EDITOR_NODES = [
   DetailsContentNode,
   DetailsContainerNode,
 ];
+
+function createPickerOptions() {
+  return [
+    ParagraphPickerPlugin(),
+    HeadingPickerPlugin({ n: 1 }),
+    HeadingPickerPlugin({ n: 2 }),
+    HeadingPickerPlugin({ n: 3 }),
+    HeadingPickerPlugin({ n: 4 }),
+    HeadingPickerPlugin({ n: 5 }),
+    HeadingPickerPlugin({ n: 6 }),
+
+    TablePickerPlugin(),
+    CheckListPickerPlugin(),
+    NumberedListPickerPlugin(),
+    BulletedListPickerPlugin(),
+    QuotePickerPlugin(),
+    CodePickerPlugin(),
+    DividerPickerPlugin(),
+    ImagePickerPlugin(),
+    ChartPickerPlugin(),
+    IframePickerPlugin(),
+    DateTimePickerPlugin(),
+    DetailsPickerPlugin(),
+  ];
+}
 
 export type EditorProps = {
   editorState?: EditorState;
@@ -141,6 +170,14 @@ export function Editor({
   onSerializedChange,
   className,
 }: EditorProps) {
+  // The keyed document provider resets this seed only when the document changes.
+  const [startingMarkdown] = useState(initialMarkdown);
+  // Lexical menu options contain per-menu element refs.
+  const [slashOptions] = useState(() => [
+    ...createPickerOptions(),
+    ContentsPickerPlugin(),
+  ]);
+  const [blockOptions] = useState(createPickerOptions);
   const [isLinkEditMode, setIsLinkEditMode] = useState(false);
 
   const [floatingAnchorElem, setFloatingAnchorElem] =
@@ -148,90 +185,79 @@ export function Editor({
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const initialStateRef = useRef({
-    editorState,
-    editorSerializedState,
-  });
-
   const onFloatingAnchorRef = useCallback((element: HTMLDivElement | null) => {
     scrollContainerRef.current = element;
     setFloatingAnchorElem(element);
   }, []);
 
-  const editorExtension = useMemo(
-    () =>
-      defineExtension({
-        name: "blog-editor",
-        namespace: "Editor",
-        theme: editorTheme,
+  const [editorExtension] = useState(() =>
+    defineExtension({
+      name: "blog-editor",
+      namespace: "Editor",
+      theme: editorTheme,
 
-        dependencies: [
-          RichTextExtension,
-          AutoFocusExtension,
-          HistoryExtension,
-          CodeExtension,
+      dependencies: [
+        RichTextExtension,
+        AutoFocusExtension,
+        HistoryExtension,
+        CodeExtension,
 
-          configExtension(LinkExtension, {
-            validateUrl,
-            attributes: {
-              rel: "noopener noreferrer",
-              target: "_blank",
-            },
-          }),
+        configExtension(LinkExtension, {
+          validateUrl,
+          attributes: {
+            rel: "noopener noreferrer",
+            target: "_blank",
+          },
+        }),
 
-          AutoLinkExtension,
-          ClickableLinkExtension,
+        AutoLinkExtension,
+        ClickableLinkExtension,
 
-          configExtension(MaxLengthExtension, {
-            disabled: false,
-          }),
+        configExtension(MaxLengthExtension, {
+          disabled: false,
+        }),
 
-          configExtension(MarkdownShortcutsExtension, {
-            transformers: MARKDOWN_TRANSFORMERS,
-          }),
+        configExtension(MarkdownShortcutsExtension, {
+          transformers: MARKDOWN_TRANSFORMERS,
+        }),
 
-          ClearEditorExtension,
+        ClearEditorExtension,
 
-          EmojisExtension,
-          DecoratorTextExtension,
+        EmojisExtension,
+        DecoratorTextExtension,
 
-          configExtension(ListExtension, {
-            shouldPreserveNumbering: false,
-            hasStrictIndent: false,
-          }),
+        configExtension(ListExtension, {
+          shouldPreserveNumbering: false,
+          hasStrictIndent: false,
+        }),
 
-          CheckListExtension,
-          HorizontalRuleExtension,
+        CheckListExtension,
+        HorizontalRuleExtension,
 
-          ImagesExtension,
-          DateTimeExtension,
-          ChartsExtension,
-          ContentsExtension,
-        ],
+        ImagesExtension,
+        DateTimeExtension,
+        ChartsExtension,
+        ContentsExtension,
+        IframeExtension,
+      ],
 
-        nodes: EDITOR_NODES,
+      nodes: EDITOR_NODES,
 
-        $initialEditorState(editor) {
-          const {
-            editorState: initialEditorState,
-            editorSerializedState: initialSerializedState,
-          } = initialStateRef.current;
+      $initialEditorState(editor) {
+        if (editorSerializedState) {
+          const parsedEditorState = editor.parseEditorState(
+            editorSerializedState,
+          );
 
-          if (initialSerializedState) {
-            const parsedEditorState = editor.parseEditorState(
-              initialSerializedState,
-            );
+          editor.setEditorState(parsedEditorState);
+          return;
+        }
 
-            editor.setEditorState(parsedEditorState);
-            return;
-          }
-
-          if (initialEditorState) {
-            editor.setEditorState(initialEditorState);
-          }
-        },
-      }),
-    [],
+        if (editorState) {
+          editor.setEditorState(editorState);
+        }
+      },
+    }),
   );
 
   return (
@@ -292,28 +318,7 @@ export function Editor({
               </div>
 
               <ComponentPickerMenuPlugin
-                baseOptions={[
-                  ParagraphPickerPlugin(),
-                  HeadingPickerPlugin({ n: 1 }),
-                  HeadingPickerPlugin({ n: 2 }),
-                  HeadingPickerPlugin({ n: 3 }),
-                  HeadingPickerPlugin({ n: 4 }),
-                  HeadingPickerPlugin({ n: 5 }),
-                  HeadingPickerPlugin({ n: 6 }),
-
-                  TablePickerPlugin(),
-                  CheckListPickerPlugin(),
-                  NumberedListPickerPlugin(),
-                  BulletedListPickerPlugin(),
-                  QuotePickerPlugin(),
-                  CodePickerPlugin(),
-                  DividerPickerPlugin(),
-                  ImagePickerPlugin(),
-                  ChartPickerPlugin(),
-                  DateTimePickerPlugin(),
-                  DetailsPickerPlugin(),
-                  ContentsPickerPlugin(),
-                ]}
+                baseOptions={slashOptions}
                 dynamicOptionsFn={DynamicTablePickerPlugin}
               />
 
@@ -330,27 +335,7 @@ export function Editor({
 
               <DraggableBlockPlugin
                 anchorElem={floatingAnchorElem}
-                baseOptions={[
-                  ParagraphPickerPlugin(),
-                  HeadingPickerPlugin({ n: 1 }),
-                  HeadingPickerPlugin({ n: 2 }),
-                  HeadingPickerPlugin({ n: 3 }),
-                  HeadingPickerPlugin({ n: 4 }),
-                  HeadingPickerPlugin({ n: 5 }),
-                  HeadingPickerPlugin({ n: 6 }),
-
-                  TablePickerPlugin(),
-                  DetailsPickerPlugin(),
-                  CheckListPickerPlugin(),
-                  NumberedListPickerPlugin(),
-                  BulletedListPickerPlugin(),
-                  QuotePickerPlugin(),
-                  CodePickerPlugin(),
-                  DividerPickerPlugin(),
-                  ImagePickerPlugin(),
-                  ChartPickerPlugin(),
-                  DateTimePickerPlugin(),
-                ]}
+                baseOptions={blockOptions}
                 dynamicOptionsFn={DynamicTablePickerPlugin}
               />
 
@@ -378,7 +363,7 @@ export function Editor({
                   transformers={MARKDOWN_TRANSFORMERS}
                 />
                 <UrlClientDocumentSyncPlugin
-                  initialMarkdown={initialMarkdown}
+                  initialMarkdown={startingMarkdown}
                   transformers={MARKDOWN_TRANSFORMERS}
                   shouldPreserveNewLinesInMarkdown
                   debounceMs={2_500}
@@ -388,13 +373,15 @@ export function Editor({
             </div>
           </div>
 
-          <OnChangePlugin
-            ignoreSelectionChange
-            onChange={(nextEditorState) => {
-              onChange?.(nextEditorState);
-              onSerializedChange?.(nextEditorState.toJSON());
-            }}
-          />
+          {(onChange || onSerializedChange) && (
+            <OnChangePlugin
+              ignoreSelectionChange
+              onChange={(nextEditorState) => {
+                onChange?.(nextEditorState);
+                onSerializedChange?.(nextEditorState.toJSON());
+              }}
+            />
+          )}
         </TooltipProvider>
       </LexicalExtensionComposer>
     </div>

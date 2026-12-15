@@ -176,7 +176,8 @@ export function isChartPayloadValid(payload: unknown): payload is ChartPayload {
       return false;
     }
 
-    if (!(chart.xKey in datum)) {
+    const x = datum[chart.xKey];
+    if (typeof x !== "string" && !Number.isFinite(x)) {
       return false;
     }
 
@@ -190,4 +191,13 @@ export function isChartPayloadValid(payload: unknown): payload is ChartPayload {
   }
 
   return true;
+}
+
+export function parseChart(source: string): ChartPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(source);
+    return isChartPayloadValid(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
 }

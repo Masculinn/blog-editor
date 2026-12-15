@@ -2,18 +2,19 @@
 
 import { cn } from "@/lib/utils";
 import settings from "@/settings/client";
-import { useDocumentSnapshot } from "@/store/document.store";
-import { useSyncStore } from "@/store/sync.store";
+import { useDocumentStore } from "@/store/document.store";
+import { useMemo } from "react";
 import { TimerIcon } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Spinner } from "../ui/spinner";
 
 export function PostReadingTime() {
-  const isPending = useSyncStore(({ syncStatus }) => syncStatus) !== "synced";
-  const snapshot = useDocumentSnapshot();
-
-  const source = snapshot.hash.startsWith("#doc=") ? snapshot.source : null;
-  const readingTime = source ? getReadingTime(source) : 0;
+  const isPending = useDocumentStore((state) => state.status !== "synced");
+  const source = useDocumentStore((state) => state.snapshot?.source);
+  const readingTime = useMemo(
+    () => (source ? getReadingTime(source) : 0),
+    [source],
+  );
 
   const Icon = isPending ? Spinner : TimerIcon;
   return (
@@ -27,7 +28,7 @@ export function PostReadingTime() {
       )}
     >
       <Icon />
-      {isPending ? "Calculating" : `${Math.ceil(readingTime)} min`}
+      {isPending ? "Calculating" : `${readingTime} min`}
     </Badge>
   );
 }

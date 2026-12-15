@@ -6,37 +6,21 @@ import {
   $isRangeSelection,
   $setSelection,
   FOCUS_COMMAND,
+  COMMAND_PRIORITY_LOW,
 } from "lexical";
 
-const COMMAND_PRIORITY_LOW = 1;
 const TAB_TO_FOCUS_INTERVAL = 100;
-
-let lastTabKeyDownTimestamp = 0;
-let hasRegisteredKeyDownListener = false;
-
-function registerKeyTimeStampTracker() {
-  window.addEventListener(
-    "keydown",
-    (event: KeyboardEvent) => {
-      // Tab
-      if (event.key === "Tab") {
-        lastTabKeyDownTimestamp = event.timeStamp;
-      }
-    },
-    true,
-  );
-}
 
 export function TabFocusPlugin(): null {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    if (!hasRegisteredKeyDownListener) {
-      registerKeyTimeStampTracker();
-      hasRegisteredKeyDownListener = true;
+    let lastTabKeyDownTimestamp = -Infinity;
+    function trackTab(event: KeyboardEvent) {
+      if (event.key === "Tab") lastTabKeyDownTimestamp = event.timeStamp;
     }
-
-    return editor.registerCommand(
+    window.addEventListener("keydown", trackTab, true);
+    const unregister = editor.registerCommand(
       FOCUS_COMMAND,
       (event: FocusEvent) => {
         const selection = $getSelection();
@@ -52,6 +36,10 @@ export function TabFocusPlugin(): null {
       },
       COMMAND_PRIORITY_LOW,
     );
+    return () => {
+      unregister();
+      window.removeEventListener("keydown", trackTab, true);
+    };
   }, [editor]);
 
   return null;

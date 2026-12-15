@@ -1,7 +1,6 @@
 ﻿import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import Link from "next/link";
-import { Fragment } from "react";
 
 type HTMLAttributes<T> = React.HTMLAttributes<T>;
 
@@ -48,23 +47,24 @@ export const MdHeading = ({
   className,
   ...props
 }: HeadingProps) => {
-  const Wrapper = typeof props.id === "string" ? Link : Fragment;
-  return (
-    <Wrapper
-      href={`#${props.id}`}
-      className={cn(typeof props.id === "string" && "group focus:outline-none")}
-    >
-      <Component
-        className={cn(
-          headingVariants({ variant: Component }),
-          className,
-          typeof props.id === "string" &&
-            "group-focus-visible:ring-2 group-focus-visible:ring-primary/30 group-focus-visible:ring-offset-4 group-focus-visible:ring-offset-background focus-visible:rounded-2xl",
-          typeof props.id === "string" &&
-            "group-focus-visible:before:translate-x-0 group-focus-visible:before:opacity-100",
-        )}
-        {...props}
-      />
-    </Wrapper>
+  const heading = (
+    <Component
+      className={cn(
+        headingVariants({ variant: Component }),
+        className,
+        typeof props.id === "string" &&
+          "group-focus-visible:ring-2 group-focus-visible:ring-primary/30 group-focus-visible:ring-offset-4 group-focus-visible:ring-offset-background focus-visible:rounded-2xl",
+        typeof props.id === "string" &&
+          "group-focus-visible:before:translate-x-0 group-focus-visible:before:opacity-100",
+      )}
+      {...props}
+    />
+  );
+  return props.id ? (
+    <Link href={`#${props.id}`} className="group focus:outline-none">
+      {heading}
+    </Link>
+  ) : (
+    heading
   );
 };

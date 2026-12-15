@@ -28,7 +28,8 @@ export function ArticleCover({
   published_at,
   title,
   id,
-}: Props) {
+  isDraft,
+}: Props & { isDraft: boolean }) {
   return (
     <header
       className={cn(
@@ -61,7 +62,7 @@ export function ArticleCover({
         />
       )}
       <PostReadingTime />
-      <PostSaveButton contentId={id} className="z-50" />
+      <PostSaveButton contentId={id} isDraft={isDraft} className="z-50" />
       <PostDifficulty
         level={level}
         clasName="z-50 text-xs top-4 right-4 absolute"
