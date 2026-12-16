@@ -12,10 +12,11 @@ import {
   QuoteIcon,
   TextIcon,
 } from "lucide-react";
+import { quoteTypes, quoteVariants } from "@/components/quote-variants";
 
 export const blockTypeToBlockName: Record<
   string,
-  { label: string; icon: React.ReactNode }
+  { label: string; icon: React.JSX.Element }
 > = {
   paragraph: {
     label: "Paragraph",
@@ -65,4 +66,16 @@ export const blockTypeToBlockName: Record<
     label: "Quote",
     icon: <QuoteIcon className="size-4" />,
   },
+  ...Object.fromEntries(
+    quoteTypes.map((type) => {
+      const { icon: Icon, label, color } = quoteVariants[type];
+      return [
+        type,
+        {
+          label: `${label} Quote`,
+          icon: <Icon className={`size-4 ${color}`} />,
+        },
+      ];
+    }),
+  ),
 };

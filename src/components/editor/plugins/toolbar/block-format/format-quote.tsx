@@ -1,30 +1,25 @@
+import { $formatQuote } from "@/components/editor/quote/quote";
+import { quoteTypes } from "@/components/quote-variants";
 import { useToolbarContext } from "@/components/toolbar-context";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { blockTypeToBlockName } from "@/constants/blocks.data";
-import { $createQuoteNode } from "@lexical/rich-text";
-import { $setBlocksType } from "@lexical/selection";
-import { $getSelection } from "lexical";
-
-const BLOCK_FORMAT_VALUE = "quote";
 
 export function FormatQuote() {
-  const { activeEditor, blockType } = useToolbarContext();
+  const { activeEditor } = useToolbarContext();
 
-  const formatQuote = () => {
-    if (blockType !== "quote") {
-      activeEditor.update(() => {
-        const selection = $getSelection();
-        $setBlocksType(selection, () => $createQuoteNode());
-      });
-    }
-  };
-
-  return (
-    <DropdownMenuItem onClick={formatQuote}>
-      <div className="flex items-center gap-1 font-normal">
-        {blockTypeToBlockName[BLOCK_FORMAT_VALUE].icon}
-        {blockTypeToBlockName[BLOCK_FORMAT_VALUE].label}
-      </div>
-    </DropdownMenuItem>
-  );
+  return [null, ...quoteTypes].map((variant) => {
+    const { label, icon } = blockTypeToBlockName[variant ?? "quote"];
+    return (
+      <DropdownMenuItem
+        key={variant ?? "quote"}
+        onClick={() => {
+          activeEditor.focus();
+          activeEditor.update(() => $formatQuote(variant));
+        }}
+      >
+        {icon}
+        {label}
+      </DropdownMenuItem>
+    );
+  });
 }

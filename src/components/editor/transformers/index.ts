@@ -37,6 +37,7 @@ import {
 import { CHART_TRANSFORMER } from "../chart/chart-markdown-transformer";
 import { CONTENTS_TRANSFORMER } from "../contents/contents-markdown-transformer";
 import { IFRAME_TRANSFORMER } from "../iframe/iframe-markdown-transformer";
+import { ALERT_QUOTE } from "../quote/quote";
 import { EMOJI } from "./markdown-emoji-transformer";
 import { HR } from "./markdown-hr-transformer";
 import { IMAGE } from "./markdown-image-transformer";
@@ -188,6 +189,7 @@ export const MARKDOWN_TRANSFORMERS: Transformer[] = [
   IMAGE,
   EMOJI,
   CHECK_LIST,
+  ALERT_QUOTE,
 
   ...ELEMENT_TRANSFORMERS,
   ...MULTILINE_ELEMENT_TRANSFORMERS,

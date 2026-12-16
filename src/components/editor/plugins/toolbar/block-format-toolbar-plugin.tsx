@@ -1,8 +1,9 @@
 import { $isListNode, ListNode } from "@lexical/list";
-import { $isHeadingNode } from "@lexical/rich-text";
+import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text";
 import { $findMatchingParent, $getNearestNodeOfType } from "@lexical/utils";
 import {
   $isRangeSelection,
+  $getState,
   $isRootOrShadowRoot,
   type BaseSelection,
 } from "lexical";
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useUpdateToolbarHandler } from "@/components/use-update-toolbar";
 import { blockTypeToBlockName } from "@/constants/blocks.data";
+import { quoteVariant } from "@/components/editor/quote/quote";
 
 export function BlockFormatDropDown({
   children,
@@ -54,6 +56,8 @@ export function BlockFormatDropDown({
             ? parentList.getListType()
             : element.getListType();
           setBlockType(type);
+        } else if ($isQuoteNode(element)) {
+          setBlockType($getState(element, quoteVariant) ?? "quote");
         } else {
           const type = $isHeadingNode(element)
             ? element.getTag()

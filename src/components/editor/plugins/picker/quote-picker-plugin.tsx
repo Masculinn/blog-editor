@@ -1,21 +1,17 @@
-import { $createQuoteNode } from "@lexical/rich-text";
-import { $setBlocksType } from "@lexical/selection";
-import { $getSelection, $isRangeSelection } from "lexical";
-
-import { QuoteIcon } from "lucide-react";
-
 import { ComponentPickerOption } from "@/components/component-picker-option";
+import { $formatQuote } from "@/components/editor/quote/quote";
+import type { QuoteVariant } from "@/components/quote-variants";
+import { blockTypeToBlockName } from "@/constants/blocks.data";
 
-export function QuotePickerPlugin() {
-  return new ComponentPickerOption("Quote", {
-    icon: <QuoteIcon className="size-4" />,
-    keywords: ["block quote"],
-    onSelect: (_, editor) =>
-      editor.update(() => {
-        const selection = $getSelection();
-        if ($isRangeSelection(selection)) {
-          $setBlocksType(selection, () => $createQuoteNode());
-        }
-      }),
+export function QuotePickerPlugin(variant: QuoteVariant | null) {
+  const { label, icon } = blockTypeToBlockName[variant ?? "quote"];
+  return new ComponentPickerOption(label, {
+    icon,
+    keywords: [
+      "block quote",
+      "blockquote",
+      ...(variant ? [`quote ${variant}`, "alert", "callout"] : []),
+    ],
+    onSelect: (_, editor) => editor.update(() => $formatQuote(variant)),
   });
 }

@@ -1,16 +1,17 @@
 ﻿import { cn } from "@/lib/utils";
 import { cva } from "class-variance-authority";
-import { CheckCheck, CircleAlert, CircleX, Info } from "lucide-react";
+import {
+  isQuoteVariant,
+  quoteVariants,
+  type QuoteVariant,
+} from "@/components/quote-variants";
 import type { JSX } from "react";
-
-const ALERT_TYPES = ["info", "success", "warning", "error"] as const;
-type AlertType = (typeof ALERT_TYPES)[number];
 
 type BlockquoteProps = JSX.IntrinsicElements["blockquote"] & {
   id?: string;
 };
 
-type VariantProps = Record<AlertType, string>;
+type VariantProps = Record<QuoteVariant, string>;
 
 const blockquoteVariants = cva(
   "border-l-2 my-8 flex gap-3 flex-row items-center p-4 rounded-r-xl relative overflow-hidden z-50",
@@ -40,34 +41,10 @@ const motionBlurVariants = cva(
   },
 );
 
-const iconVariants = cva("size-5 shrink-0 mt-2 self-start z-30", {
-  variants: {
-    variant: {
-      success: "text-emerald-400",
-      info: "text-sky-400",
-      error: "text-rose-400",
-      warning: "text-amber-400",
-    } as const satisfies VariantProps,
-  },
-});
-
-function isAlertType(v: unknown): v is AlertType {
-  return (
-    typeof v === "string" && (ALERT_TYPES as readonly string[]).includes(v)
-  );
-}
-
-const icons = {
-  success: CheckCheck,
-  info: Info,
-  error: CircleX,
-  warning: CircleAlert,
-} as const;
-
 export const MdBlockquote = (props: BlockquoteProps) => {
   const { id: idProp, className, children, ...rest } = props;
 
-  const variant = isAlertType(idProp) ? idProp : undefined;
+  const variant = isQuoteVariant(idProp) ? idProp : undefined;
 
   if (!variant) {
     return (
@@ -77,14 +54,14 @@ export const MdBlockquote = (props: BlockquoteProps) => {
     );
   }
 
-  const Icon = icons[variant];
+  const { icon: Icon, color } = quoteVariants[variant];
 
   return (
     <blockquote
       className={cn(blockquoteVariants({ variant }), className)}
       {...rest}
     >
-      <Icon className={iconVariants({ variant })} />
+      <Icon className={cn("size-5 shrink-0 mt-2 self-start z-30", color)} />
       {children}
       <div className={cn(motionBlurVariants({ variant }))} />
     </blockquote>

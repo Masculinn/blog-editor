@@ -61,6 +61,9 @@ import { ImagePickerPlugin } from "@/components/editor/plugins/picker/image-pick
 import { NumberedListPickerPlugin } from "@/components/editor/plugins/picker/numbered-list-picker-plugin";
 import { ParagraphPickerPlugin } from "@/components/editor/plugins/picker/paragraph-picker-plugin";
 import { QuotePickerPlugin } from "@/components/editor/plugins/picker/quote-picker-plugin";
+import { QuoteExtension } from "@/components/editor/quote/quote-extension";
+import { QUOTE_TYPE_SHORTCUT } from "@/components/editor/quote/quote";
+import { quoteTypes } from "@/components/quote-variants";
 import {
   DynamicTablePickerPlugin,
   TablePickerPlugin,
@@ -142,7 +145,8 @@ function createPickerOptions() {
     CheckListPickerPlugin(),
     NumberedListPickerPlugin(),
     BulletedListPickerPlugin(),
-    QuotePickerPlugin(),
+    ...quoteTypes.map(QuotePickerPlugin),
+    QuotePickerPlugin(null),
     CodePickerPlugin(),
     DividerPickerPlugin(),
     ImagePickerPlugin(),
@@ -198,6 +202,7 @@ export function Editor({
 
       dependencies: [
         RichTextExtension,
+        QuoteExtension,
         AutoFocusExtension,
         HistoryExtension,
         CodeExtension,
@@ -218,7 +223,7 @@ export function Editor({
         }),
 
         configExtension(MarkdownShortcutsExtension, {
-          transformers: MARKDOWN_TRANSFORMERS,
+          transformers: [QUOTE_TYPE_SHORTCUT, ...MARKDOWN_TRANSFORMERS],
         }),
 
         ClearEditorExtension,

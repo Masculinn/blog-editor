@@ -3,9 +3,20 @@ import test from "node:test";
 import { $createCodeNode, CodeNode } from "@lexical/code";
 import { serializedDocumentFromEditorState } from "@lexical/file";
 import {
+  $convertFromMarkdownString,
+  $convertToMarkdownString,
+  BOLD_STAR,
+  CODE,
+  LINK,
+  QUOTE,
+} from "@lexical/markdown";
+import { LinkNode } from "@lexical/link";
+import { $isQuoteNode, QuoteNode } from "@lexical/rich-text";
+import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  $getState,
   $setState,
   createEditor,
 } from "lexical";
@@ -16,12 +27,133 @@ import {
 import { contentsFromMarkdown } from "../src/components/editor/contents/contents-headings.ts";
 import { contentsDataSchema } from "../src/components/editor/contents/contents-types.ts";
 import {
+  $formatQuote,
+  ALERT_QUOTE,
+  quoteVariant,
+} from "../src/components/editor/quote/quote.ts";
+import remarkAttrsBrackets from "../src/components/mdx/plugins/remark-attrs-plugin.ts";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import {
   $getMarkdownSource,
   markdownMode,
 } from "../src/components/editor/markdown-mode.ts";
 import { createDocumentStore } from "../src/store/document.ts";
 import { docFromHash, docToHash } from "../src/lib/serialization.ts";
 import { parseTags, tagCompletion } from "../src/features/tools/tech-tags.ts";
+
+const quoteTransformers = [ALERT_QUOTE, QUOTE, BOLD_STAR, LINK, CODE];
+
+function documentWithQuotes(markdown) {
+  const editor = createEditor({ nodes: [QuoteNode, LinkNode, CodeNode] });
+  editor.update(
+    () =>
+      $convertFromMarkdownString(markdown, quoteTransformers, undefined, true),
+    { discrete: true },
+  );
+  return editor;
+}
+
+function $quoteMarkdown() {
+  return $convertToMarkdownString(quoteTransformers, undefined, true);
+}
+
+test("alert quotes preserve content and type across Markdown, JSON and preview", () => {
+  const variants = ["info", "success", "warning", "error"];
+  const source = variants
+    .map((type) => `> [id='${type}'] **Read** [this](/about)\n> Next line`)
+    .join("\n\n");
+  const editor = documentWithQuotes(source);
+  const restored = editor.parseEditorState(editor.getEditorState().toJSON());
+  const markdown = restored.read(() => {
+    const quotes = $getRoot().getChildren().filter($isQuoteNode);
+    assert.deepEqual(
+      quotes.map((node) => $getState(node, quoteVariant)),
+      variants,
+    );
+    for (const quote of quotes) {
+      assert.equal(quote.getTextContent(), "Read this\nNext line");
+      assert.equal(quote.getFirstChild().hasFormat("bold"), true);
+    }
+    return $quoteMarkdown();
+  });
+  assert.equal(markdown, source);
+  const preview = unified().use(remarkParse).use(remarkAttrsBrackets);
+  const tree = preview.runSync(preview.parse(markdown));
+  assert.deepEqual(
+    tree.children.map((node) => node.data.hProperties.id),
+    variants,
+  );
+});
+
+test("the toolbar can start an empty document with a typed quote", () => {
+  const editor = createEditor({ nodes: [QuoteNode] });
+  editor.update(
+    () => {
+      $formatQuote("info");
+      const quote = $getRoot().getFirstChild();
+      assert.ok($isQuoteNode(quote));
+      quote.append($createTextNode("First block"));
+    },
+    { discrete: true },
+  );
+  assert.equal(
+    editor.getEditorState().read($quoteMarkdown),
+    "> [id='info'] First block",
+  );
+});
+
+test("quote formatting retains text and keeps adjacent alerts and body separate", () => {
+  const editor = documentWithQuotes("First\nSecond\nBody");
+  editor.update(
+    () => {
+      $getRoot().getFirstChild().selectStart();
+      $formatQuote("info");
+      $getRoot().getChildAtIndex(1).selectStart();
+      $formatQuote("error");
+      $formatQuote("warning");
+    },
+    { discrete: true },
+  );
+  const output = editor.getEditorState().read($quoteMarkdown);
+  assert.equal(
+    output,
+    "> [id='info'] First\n\n> [id='warning'] Second\n\nBody",
+  );
+  assert.equal(
+    documentWithQuotes(output).getEditorState().read($quoteMarkdown),
+    output,
+  );
+});
+
+test("plain quotes, unknown IDs, code and unquoted text keep their literal markers", () => {
+  const source = [
+    "> Ordinary quote",
+    "",
+    "> [id='custom'] Example",
+    "",
+    "[id='error'] Paragraph",
+    "",
+    "```markdown",
+    "> [id='info'] Example",
+    "```",
+  ].join("\n");
+  const editor = documentWithQuotes(source);
+  assert.equal(editor.getEditorState().read($quoteMarkdown), source);
+  const quoted = documentWithQuotes('> [id="success"] Done');
+  assert.equal(
+    quoted.getEditorState().read($quoteMarkdown),
+    "> [id='success'] Done",
+  );
+  quoted.update(
+    () => {
+      $getRoot().getFirstChild().selectStart();
+      $formatQuote(null);
+    },
+    { discrete: true },
+  );
+  assert.equal(quoted.getEditorState().read($quoteMarkdown), "> Done");
+});
 
 test("contents follow heading order and group skipped levels under their section", () => {
   const markdown = [
