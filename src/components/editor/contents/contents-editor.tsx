@@ -5,15 +5,25 @@
   $getRoot,
   $getSelection,
   $isParagraphNode,
+  $isRangeSelection,
+  $setSelection,
   HISTORY_PUSH_TAG,
   type LexicalEditor,
   type NodeKey,
+  type RangeSelection,
 } from "lexical";
 
+import { $getMarkdownSource } from "../markdown-mode";
+import { serializeContentsMarkdown } from "./contents-markdown";
 import { $createContentsNode, $isContentsNode } from "./contents-node";
 import { contentsDataSchema, type ContentsData } from "./contents-types";
 
 export type ContentsTarget =
+  | {
+      type: "source";
+      source: string;
+      selection: RangeSelection | null;
+    }
   | {
       type: "insert";
       insertionKey: NodeKey | null;
@@ -23,12 +33,25 @@ export type ContentsTarget =
       nodeKey: NodeKey;
     };
 
-export function $getContentsInsertionKey(): NodeKey | null {
+export function $getContentsInsertionTarget(
+  source: string | null,
+): ContentsTarget {
   const selection = $getSelection();
+  if (source !== null) {
+    return {
+      type: "source",
+      source,
+      selection: $isRangeSelection(selection) ? selection.clone() : null,
+    };
+  }
   const selectedNode = selection?.getNodes()[0];
   const topLevelNode = selectedNode?.getTopLevelElement();
 
-  return topLevelNode?.getKey() ?? $getRoot().getLastChild()?.getKey() ?? null;
+  return {
+    type: "insert",
+    insertionKey:
+      topLevelNode?.getKey() ?? $getRoot().getLastChild()?.getKey() ?? null,
+  };
 }
 
 export function saveContents(
@@ -50,6 +73,24 @@ export function saveContents(
 
   editor.update(
     () => {
+      if (target.type === "source") {
+        if ($getMarkdownSource() !== target.source) {
+          error =
+            "The Markdown changed. Close the dialog and choose a new position.";
+          return;
+        }
+
+        // Keep source mode as a single code block until the user switches back.
+        $addUpdateTag(HISTORY_PUSH_TAG);
+        const selection =
+          target.selection ?? $getRoot().getFirstChildOrThrow().selectEnd();
+        $setSelection(selection);
+        selection.insertRawText(
+          `\n\n${serializeContentsMarkdown(validation.data)}\n\n`,
+        );
+        return;
+      }
+
       if (target.type === "update") {
         const node = $getNodeByKey(target.nodeKey);
 

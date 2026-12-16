@@ -1,6 +1,5 @@
 ﻿"use client";
 
-import type { LexicalEditor, NodeKey } from "lexical";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -9,7 +8,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +22,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-import { saveContents } from "./contents-editor";
 import { parseContentsMarkdown } from "./contents-markdown";
 import { ContentsRenderer } from "./contents-renderer";
 import {
@@ -37,35 +35,18 @@ import {
   type ContentsSection,
 } from "./contents-types";
 
-const DEFAULT_CONTENTS_DATA: ContentsData = {
-  sections: [
-    {
-      id: "section-1",
-      label: "",
-      href: "",
-      children: [],
-    },
-  ],
-};
-
 type ContentsDialogBodyProps = {
-  initialData?: ContentsData;
+  initialData: ContentsData | Promise<ContentsData>;
   submitLabel?: string;
   onClose: () => void;
   onSave: (data: ContentsData) => string | null;
 };
 
 type ContentsDialogProps = {
-  initialData: ContentsData;
+  initialData: ContentsData | Promise<ContentsData>;
   isEditing: boolean;
   onClose: () => void;
   onSave: (data: ContentsData) => string | null;
-};
-
-type InsertContentsDialogProps = {
-  activeEditor: LexicalEditor;
-  insertionKey: NodeKey | null;
-  onClose: () => void;
 };
 
 type LinkRowProps = {
@@ -151,12 +132,14 @@ function LinkRow({
 }
 
 function ContentsDialogBody({
-  initialData = DEFAULT_CONTENTS_DATA,
+  initialData,
   submitLabel = "Insert contents",
   onClose,
   onSave,
 }: ContentsDialogBodyProps) {
-  const [data, setData] = useState(() => cloneContentsData(initialData));
+  const initial =
+    initialData instanceof Promise ? use(initialData) : initialData;
+  const [data, setData] = useState(() => cloneContentsData(initial));
 
   const [error, setError] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
@@ -463,29 +446,6 @@ function ContentsDialogBody({
   );
 }
 
-export function InsertContentsDialog({
-  activeEditor,
-  insertionKey,
-  onClose,
-}: InsertContentsDialogProps) {
-  return (
-    <ContentsDialogBody
-      submitLabel="Insert contents"
-      onClose={onClose}
-      onSave={(data) =>
-        saveContents(
-          activeEditor,
-          {
-            type: "insert",
-            insertionKey,
-          },
-          data,
-        )
-      }
-    />
-  );
-}
-
 export function ContentsDialog({
   initialData,
   isEditing,
@@ -504,7 +464,7 @@ export function ContentsDialog({
       <DialogContent className="max-h-[90dvh] overflow-hidden sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="text-xl tracking-tight">
-            {isEditing ? "Edit table of contents" : "Table of contents"}
+            {isEditing ? "Edit table of contents" : "Insert Table of Contents"}
           </DialogTitle>
 
           <DialogDescription>
@@ -512,12 +472,14 @@ export function ContentsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ContentsDialogBody
-          initialData={initialData}
-          submitLabel={isEditing ? "Save changes" : "Insert contents"}
-          onClose={onClose}
-          onSave={onSave}
-        />
+        <Suspense fallback={<output>Reading headings…</output>}>
+          <ContentsDialogBody
+            initialData={initialData}
+            submitLabel={isEditing ? "Save changes" : "Insert contents"}
+            onClose={onClose}
+            onSave={onSave}
+          />
+        </Suspense>
       </DialogContent>
     </Dialog>
   );

@@ -13,6 +13,8 @@ import {
   DEFAULT_CHART_PAYLOAD,
   parseChart,
 } from "../src/components/editor/chart/chart-types.ts";
+import { contentsFromMarkdown } from "../src/components/editor/contents/contents-headings.ts";
+import { contentsDataSchema } from "../src/components/editor/contents/contents-types.ts";
 import {
   $getMarkdownSource,
   markdownMode,
@@ -20,6 +22,82 @@ import {
 import { createDocumentStore } from "../src/store/document.ts";
 import { docFromHash, docToHash } from "../src/lib/serialization.ts";
 import { parseTags, tagCompletion } from "../src/features/tools/tech-tags.ts";
+
+test("contents follow heading order and group skipped levels under their section", () => {
+  const markdown = [
+    "### Opening",
+    "##### Detail",
+    "#### Another detail",
+    "## Next",
+    "###### Deep",
+    "## Last",
+    "# Appendix",
+    "## Notes",
+  ].join("\n");
+  const data = contentsDataSchema.parse(contentsFromMarkdown(markdown));
+  assert.deepEqual(
+    data.sections.map(({ label, children }) => [
+      label,
+      children.map((child) => child.label),
+    ]),
+    [
+      ["Opening", ["Detail", "Another detail"]],
+      ["Next", ["Deep"]],
+      ["Last", []],
+      ["Appendix", ["Notes"]],
+    ],
+  );
+});
+
+test("contents use preview anchors and ignore fenced examples and existing lists", () => {
+  const markdown = [
+    "<Contents>",
+    "",
+    "1. [Old](#old)",
+    "",
+    "</Contents>",
+    "",
+    "## **Hello** [world](https://example.org)!",
+    "```md",
+    "## Hello world",
+    "```",
+    "~~~",
+    "# Example",
+    "~~~",
+    "## Hello `world`",
+    "## [id=custom] My heading",
+    "## Zażółć gęślą",
+    "",
+    "Conclusion",
+    "---",
+  ].join("\n");
+  const data = contentsDataSchema.parse(contentsFromMarkdown(markdown));
+  assert.deepEqual(
+    data.sections.map(({ label, href }) => [label, href]),
+    [
+      ["Hello world!", "#hello-world"],
+      ["Hello world", "#hello-world-1"],
+      ["My heading", "#custom"],
+      ["Zażółć gęślą", "#zażółć-gęślą"],
+      ["Conclusion", "#conclusion"],
+    ],
+  );
+});
+
+test("each insertion starts fresh and leaves a blank row without usable headings", () => {
+  const first = contentsFromMarkdown("## A");
+  first.sections[0].label = "Custom";
+  const second = contentsFromMarkdown("## A\n## B");
+  assert.equal(first.sections[0].label, "Custom");
+  assert.deepEqual(
+    second.sections.map((item) => item.href),
+    ["#a", "#b"],
+  );
+  const { sections } = contentsFromMarkdown("Body\n\n##\n\n`# Example`");
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].label, "");
+  assert.equal(sections[0].href, "");
+});
 
 test("tech suggestions use blog spellings and omit previously selected tags", () => {
   const complete = (text) => tagCompletion(text, text.length);

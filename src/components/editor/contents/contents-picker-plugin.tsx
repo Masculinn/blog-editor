@@ -1,8 +1,7 @@
 ﻿import { ComponentPickerOption } from "@/components/component-picker-option";
 import { ListTreeIcon } from "lucide-react";
 
-import { InsertContentsDialog } from "./contents-dialog";
-import { $getContentsInsertionKey } from "./contents-editor";
+import { OPEN_CONTENTS_DIALOG_COMMAND } from "./contents-commands";
 
 export function ContentsPickerPlugin() {
   return new ComponentPickerOption("Contents", {
@@ -14,18 +13,8 @@ export function ContentsPickerPlugin() {
       "navigation",
       "sections",
     ],
-    onSelect: (_, editor, showModal) => {
-      editor.update(() => {
-        const insertionKey = $getContentsInsertionKey();
-
-        showModal("Insert Table of Contents", (onClose) => (
-          <InsertContentsDialog
-            activeEditor={editor}
-            insertionKey={insertionKey}
-            onClose={onClose}
-          />
-        ));
-      });
+    onSelect: (_, editor) => {
+      editor.dispatchCommand(OPEN_CONTENTS_DIALOG_COMMAND, null);
     },
   });
 }
